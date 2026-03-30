@@ -1,0 +1,9 @@
+server:
+  host: "0.0.0.0"
+  port: 8000
+pinecone:
+  api_key: "pinecone-api-key"
+  index_name: "index-name"
+
+openai:
+  api_key: "open-api-key"

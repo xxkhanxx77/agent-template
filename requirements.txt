@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+pyyaml
+openai
+pinecone
+pypdf
+pytest
+langchain
+langchain-openai
+black
