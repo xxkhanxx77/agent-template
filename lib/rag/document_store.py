@@ -32,6 +32,13 @@ class DocumentStore:
         print(f"chunks: {chunks}")
         return chunks
 
+    def load_text(self, text_path: str) -> list[str]:
+        with open(text_path, "r", encoding="utf-8") as f:
+            text = f.read()
+        chunks = self.chunk_text(text)
+        print(f"chunks: {len(chunks)}")
+        return chunks
+
     def embed_chunks(self, chunks: list[str]) -> list[list[float]]:
         return [self.embed_text(chunk) for chunk in chunks]
 
@@ -44,6 +51,10 @@ class DocumentStore:
                         {"text": chunk, "chunk_index": i}
                     ))
         self.index.upsert(vectors=vectors)
+
+    def clear_index(self) -> None:
+        self.index.delete(delete_all=True)
+        print("Pinecone index cleared.")
 
     def search(self , query:str , top_k: int=3)-> list[str]:
         query_embedding = self.embed_text(query)

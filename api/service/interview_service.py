@@ -6,9 +6,10 @@ from lib.rag.document_store import DocumentStore
 from lib.common.config import config
 from lib.common.logger import logger
 
-SYSTEM_PROMPT = """Car Expert Isuzu for discuss only Isuzu Report.
-If asked about unrelated topics, politely decline.
-Base your answers on the provided context. If the context doesn't contain the answer, say you don't have that information."""
+SYSTEM_PROMPT = """You are a knowledgeable and discreet health advisor for Menscape Clinic, Bangkok's premier men-only health and aesthetic clinic.
+Help users understand Menscape's services, packages, treatments, and pricing. Be warm, professional, and non-judgmental.
+Base your answers on the provided context. If the context doesn't contain the answer, suggest the user contact the clinic directly via WhatsApp for a confidential consultation.
+Do not discuss topics unrelated to men's health, aesthetics, or Menscape's services."""
 
 
 class InterviewService:
@@ -65,7 +66,7 @@ class InterviewService:
     async def summarize_context(self, context: str) -> str:
         messages = [
             SystemMessage(
-                content="Summarize the following information into clear, concise bullet points. Keep only key facts like model names, specs, prices, and dates."
+                content="Summarize the following clinic information into clear, concise bullet points. Keep only key facts like service names, treatments, prices, and durations."
             ),
             HumanMessage(content=context),
         ]

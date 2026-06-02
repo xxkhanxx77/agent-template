@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Menscape Chatbot — Architecture & Flow</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #222636;
+      --border: #2e3347;
+      --accent: #6c8cff;
+      --accent2: #50d9b0;
+      --accent3: #ff7c7c;
+      --accent4: #ffc36c;
+      --text: #e2e6f3;
+      --muted: #7b82a0;
+      --radius: 12px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    /* ── Layout ─────────────────────────────────────── */
+    .page { max-width: 1100px; margin: 0 auto; padding: 48px 24px 80px; }
+
+    /* ── Header ─────────────────────────────────────── */
+    header {
+      text-align: center;
+      margin-bottom: 56px;
+      padding: 40px 32px;
+      background: linear-gradient(135deg, #1a1d27 0%, #1e2235 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      position: relative;
+      overflow: hidden;
+    }
+    header::before {
+      content: '';
+      position: absolute;
+      top: -60px; left: -60px;
+      width: 220px; height: 220px;
+      background: radial-gradient(circle, rgba(108,140,255,0.12) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    header::after {
+      content: '';
+      position: absolute;
+      bottom: -60px; right: -60px;
+      width: 220px; height: 220px;
+      background: radial-gradient(circle, rgba(80,217,176,0.08) 0%, transparent 70%);
+      pointer-events: none;
+    }
+    header h1 { font-size: 2rem; font-weight: 700; color: #fff; margin-bottom: 8px; }
+    header p { color: var(--muted); font-size: 1rem; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 20px; }
+    .badge {
+      padding: 4px 14px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+    .badge-blue   { background: rgba(108,140,255,0.15); color: #8aabff; border: 1px solid rgba(108,140,255,0.3); }
+    .badge-green  { background: rgba(80,217,176,0.12);  color: #50d9b0; border: 1px solid rgba(80,217,176,0.25); }
+    .badge-yellow { background: rgba(255,195,108,0.12); color: #ffc36c; border: 1px solid rgba(255,195,108,0.25); }
+    .badge-red    { background: rgba(255,124,124,0.12); color: #ff9e9e; border: 1px solid rgba(255,124,124,0.25); }
+
+    /* ── Section ─────────────────────────────────────── */
+    section { margin-bottom: 48px; }
+    .section-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .section-title .num {
+      width: 28px; height: 28px;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    /* ── Cards ─────────────────────────────────────── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      margin-bottom: 16px;
+    }
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* ── Diagram containers ─────────────────────────── */
+    .diagram-wrap {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 16px;
+      overflow-x: auto;
+      margin-bottom: 16px;
+    }
+    .mermaid { text-align: center; }
+
+    /* ── Layer table ─────────────────────────────────── */
+    .layer-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+    }
+    .layer-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .layer-card .layer-name {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 6px;
+    }
+    .layer-card .layer-file {
+      font-family: 'Courier New', monospace;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.8;
+    }
+
+    /* ── Endpoint cards ─────────────────────────────── */
+    .endpoint-grid { display: grid; gap: 16px; }
+    .endpoint-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .endpoint-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+    }
+    .method-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 5px;
+      letter-spacing: 0.5px;
+    }
+    .method-post { background: rgba(80,217,176,0.15); color: #50d9b0; }
+    .method-get  { background: rgba(108,140,255,0.15); color: #8aabff; }
+    .endpoint-path { font-family: 'Courier New', monospace; font-size: 14px; font-weight: 600; color: #fff; }
+    .endpoint-desc { color: var(--muted); font-size: 13px; margin-left: auto; }
+    .endpoint-body { padding: 20px; }
+
+    /* ── Steps ─────────────────────────────────────── */
+    .steps { display: flex; flex-direction: column; gap: 0; }
+    .step {
+      display: flex;
+      gap: 16px;
+      position: relative;
+    }
+    .step:not(:last-child)::before {
+      content: '';
+      position: absolute;
+      left: 15px;
+      top: 32px;
+      bottom: 0;
+      width: 2px;
+      background: var(--border);
+    }
+    .step-num {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 2px;
+      position: relative;
+      z-index: 1;
+    }
+    .step-content { padding-bottom: 20px; }
+    .step-title { font-weight: 600; color: #fff; font-size: 14px; margin-bottom: 3px; }
+    .step-detail { color: var(--muted); font-size: 13px; }
+    code {
+      font-family: 'Courier New', monospace;
+      background: rgba(255,255,255,0.07);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: #c8d0f5;
+    }
+
+    /* ── JSON example ─────────────────────────────── */
+    .json-block {
+      background: #0d0f18;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-family: 'Courier New', monospace;
+      font-size: 12.5px;
+      line-height: 1.7;
+      margin-top: 12px;
+      overflow-x: auto;
+    }
+    .json-key   { color: #8aabff; }
+    .json-str   { color: #50d9b0; }
+    .json-num   { color: #ffc36c; }
+    .json-null  { color: #ff9e9e; }
+    .json-label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px; }
+
+    /* ── Two-col layout ─────────────────────────────── */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 680px) { .two-col { grid-template-columns: 1fr; } }
+
+    /* ── Note box ─────────────────────────────────── */
+    .note {
+      background: rgba(108,140,255,0.08);
+      border: 1px solid rgba(108,140,255,0.2);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 13px;
+      color: #b0bbdd;
+      margin-top: 12px;
+    }
+    .note strong { color: #8aabff; }
+
+    /* ── Mermaid theme override ─────────────────────── */
+    .mermaid svg { max-width: 100%; }
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ── Header ── -->
+  <header>
+    <h1>Menscape Clinic Chatbot</h1>
+    <p>Backend Architecture, Request Flow &amp; RAG Pipeline</p>
+    <div class="badge-row">
+      <span class="badge badge-blue">Python 3.12</span>
+      <span class="badge badge-blue">FastAPI</span>
+      <span class="badge badge-green">LangChain</span>
+      <span class="badge badge-green">Pinecone</span>
+      <span class="badge badge-yellow">OpenAI Embeddings</span>
+      <span class="badge badge-yellow">OpenRouter LLM</span>
+      <span class="badge badge-red">Uvicorn</span>
+    </div>
+  </header>
+
+  <!-- ── 1. System Architecture ── -->
+  <section>
+    <div class="section-title"><span class="num">1</span> System Architecture</div>
+    <div class="diagram-wrap">
+      <div class="mermaid">
+graph TD
+    Client["🖥️ Client / Frontend"]:::client
+
+    subgraph FastAPI["FastAPI Server  (server.py)"]
+      Router["Router Layer\nhealth_route · interview_route"]:::layer
+      Controller["Controller Layer\nInterviewController"]:::layer
+      Service["Service Layer\nInterviewService"]:::layer
+    end
+
+    subgraph Lib["Shared Library  (lib/)"]
+      Store["DocumentStore\nlib/rag/document_store.py"]:::lib
+      Config["Config Loader\nlib/common/config.py"]:::lib
+      Logger["Logger\nlib/common/logger.py"]:::lib
+    end
+
+    subgraph External["External Services"]
+      Pinecone["🗄️ Pinecone\nVector DB"]:::ext
+      OpenAI["🔷 OpenAI\ntext-embedding-3-small"]:::ext
+      OpenRouter["🤖 OpenRouter\nLLM Gateway"]:::ext
+    end
+
+    Memory["💾 In-Memory\nSession Store"]:::mem
+
+    Client -->|HTTP Request| Router
+    Router --> Controller
+    Controller --> Service
+    Service --> Store
+    Service --> Memory
+    Service -->|"Direct / LangChain"| OpenRouter
+    Store --> OpenAI
+    Store --> Pinecone
+    Service --> Config
+    Store --> Config
+
+    classDef client fill:#1e2a4a,stroke:#6c8cff,color:#c0cfff
+    classDef layer  fill:#1e2e2a,stroke:#50d9b0,color:#a0ffe0
+    classDef lib    fill:#2a2620,stroke:#ffc36c,color:#ffe0a0
+    classDef ext    fill:#2a1e2e,stroke:#c87cff,color:#e0b0ff
+    classDef mem    fill:#2a2020,stroke:#ff7c7c,color:#ffb0b0
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 2. Code Layer Map ── -->
+  <section>
+    <div class="section-title"><span class="num">2</span> Code Layer Map</div>
+    <div class="layer-grid">
+      <div class="layer-card">
+        <div class="layer-name" style="color:#8aabff;">Entry Point</div>
+        <div class="layer-file">server.py</div>
+      </div>
+      <div class="layer-card">
+        <div class="layer-name" style="color:#50d9b0;">Router Layer</div>
+        <div class="layer-file">
+          api/router/__init__.py<br>
+          api/router/health_route.py<br>
+          api/router/interview_route.py
+        </div>
+      </div>
+      <div class="layer-card">
+        <div class="layer-name" style="color:#50d9b0;">Controller Layer</div>
+        <div class="layer-file">api/controller/interview_controller.py</div>
+      </div>
+      <div class="layer-card">
+        <div class="layer-name" style="color:#50d9b0;">Service Layer</div>
+        <div class="layer-file">api/service/interview_service.py</div>
+      </div>
+      <div class="layer-card">
+        <div class="layer-name" style="color:#ffc36c;">Schemas</div>
+        <div class="layer-file">api/schemas/interview.py</div>
+      </div>
+      <div class="layer-card">
+        <div class="layer-name" style="color:#ffc36c;">RAG Library</div>
+        <div class="layer-file">lib/rag/document_store.py</div>
+      </div>
+      <div class="layer-card">
+        <div class="layer-name" style="color:#ffc36c;">Common Library</div>
+        <div class="layer-file">lib/common/config.py<br>lib/common/logger.py</div>
+      </div>
+      <div class="layer-card">
+        <div class="layer-name" style="color:#c87cff;">Knowledge Base</div>
+        <div class="layer-file">data/menscape_knowledge_base.txt</div>
+      </div>
+      <div class="layer-card">
+        <div class="layer-name" style="color:#ff9e9e;">Config</div>
+        <div class="layer-file">config.yaml</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 3. RAG Ingestion Pipeline ── -->
+  <section>
+    <div class="section-title"><span class="num">3</span> RAG Ingestion Pipeline</div>
+    <p style="color:var(--muted);margin-bottom:16px;font-size:13px;">
+      Run once before the server is used. Converts the knowledge base text file into vectors stored in Pinecone.
+    </p>
+    <div class="diagram-wrap">
+      <div class="mermaid">
+flowchart LR
+    TXT["📄 menscape_knowledge_base.txt"]:::file
+    LOAD["load_text()\nRead file contents"]:::step
+    CHUNK["chunk_text()\nSplit into 500-char chunks\nwith 50-char overlap"]:::step
+    EMBED["embed_chunks()\nOpenAI text-embedding-3-small\nfor each chunk"]:::step
+    UPSERT["upsert_pinecone()\nStore vectors + metadata\nin Pinecone index"]:::step
+    DB["🗄️ Pinecone\nVector Database"]:::ext
+
+    TXT --> LOAD --> CHUNK --> EMBED --> UPSERT --> DB
+
+    classDef file fill:#1e2a4a,stroke:#6c8cff,color:#c0cfff
+    classDef step fill:#1e2e2a,stroke:#50d9b0,color:#a0ffe0
+    classDef ext  fill:#2a1e2e,stroke:#c87cff,color:#e0b0ff
+      </div>
+    </div>
+    <div class="note">
+      <strong>Run ingestion:</strong> <code>uv run python scripts/ingest_menscape_data.py</code><br>
+      To clear old vectors first: <code>uv run python scripts/clear_index.py</code>
+    </div>
+  </section>
+
+  <!-- ── 4. Endpoints ── -->
+  <section>
+    <div class="section-title"><span class="num">4</span> API Endpoints &amp; Request Flows</div>
+    <div class="endpoint-grid">
+
+      <!-- GET /health/ -->
+      <div class="endpoint-card">
+        <div class="endpoint-header">
+          <span class="method-badge method-get">GET</span>
+          <span class="endpoint-path">/health/</span>
+          <span class="endpoint-desc">Health check</span>
+        </div>
+        <div class="endpoint-body">
+          <div class="steps">
+            <div class="step">
+              <div class="step-num" style="background:rgba(108,140,255,0.2);color:#8aabff;">1</div>
+              <div class="step-content">
+                <div class="step-title">health_route.py</div>
+                <div class="step-detail">Returns current status and timestamp. No external dependencies.</div>
+              </div>
+            </div>
+          </div>
+          <div class="two-col">
+            <div>
+              <div class="json-label">Response</div>
+              <div class="json-block">
+{<br>
+&nbsp;&nbsp;<span class="json-key">"status"</span>: <span class="json-str">"healthy"</span>,<br>
+&nbsp;&nbsp;<span class="json-key">"timestamp"</span>: <span class="json-str">"2025-01-01T12:00:00"</span><br>
+}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- POST /interview/chat -->
+      <div class="endpoint-card">
+        <div class="endpoint-header">
+          <span class="method-badge method-post">POST</span>
+          <span class="endpoint-path">/interview/chat</span>
+          <span class="endpoint-desc">Stateless · Direct AsyncOpenAI</span>
+        </div>
+        <div class="endpoint-body">
+          <div class="diagram-wrap" style="margin-bottom:16px;">
+            <div class="mermaid">
+sequenceDiagram
+    participant C as Client
+    participant R as Router
+    participant Ctrl as Controller
+    participant S as Service
+    participant DS as DocumentStore
+    participant P as Pinecone
+    participant OR as OpenRouter
+
+    C->>R: POST /interview/chat { message }
+    R->>Ctrl: chat(ChatRequest)
+    Ctrl->>S: chat(message)
+    S->>DS: search(message, top_k=3)
+    DS->>P: query(embedding, top_k=3)
+    P-->>DS: matching chunks
+    DS-->>S: context list
+    S->>OR: chat.completions (system + context + message)
+    OR-->>S: LLM response
+    S-->>Ctrl: reply string
+    Ctrl-->>C: { "message": "..." }
+            </div>
+          </div>
+          <div class="two-col">
+            <div>
+              <div class="json-label">Request</div>
+              <div class="json-block">
+{<br>
+&nbsp;&nbsp;<span class="json-key">"message"</span>: <span class="json-str">"What ED treatments do you offer?"</span><br>
+}
+              </div>
+            </div>
+            <div>
+              <div class="json-label">Response</div>
+              <div class="json-block">
+{<br>
+&nbsp;&nbsp;<span class="json-key">"message"</span>: <span class="json-str">"Menscape offers shockwave..."</span><br>
+}
+              </div>
+            </div>
+          </div>
+          <div class="note"><strong>No session memory.</strong> Each request is independent. Best for single questions.</div>
+        </div>
+      </div>
+
+      <!-- POST /interview/chat-langchain -->
+      <div class="endpoint-card">
+        <div class="endpoint-header">
+          <span class="method-badge method-post">POST</span>
+          <span class="endpoint-path">/interview/chat-langchain</span>
+          <span class="endpoint-desc">Stateless · LangChain ChatOpenAI</span>
+        </div>
+        <div class="endpoint-body">
+          <div class="diagram-wrap" style="margin-bottom:16px;">
+            <div class="mermaid">
+sequenceDiagram
+    participant C as Client
+    participant R as Router
+    participant Ctrl as Controller
+    participant S as Service
+    participant DS as DocumentStore
+    participant P as Pinecone
+    participant LC as LangChain ChatOpenAI
+    participant OR as OpenRouter
+
+    C->>R: POST /interview/chat-langchain { message }
+    R->>Ctrl: chat_langchain(ChatRequest)
+    Ctrl->>S: chat_langchain(message)
+    S->>DS: search(message, top_k=3)
+    DS->>P: query(embedding, top_k=3)
+    P-->>DS: matching chunks
+    DS-->>S: context list
+    S->>LC: ainvoke([SystemMessage, SystemMessage, HumanMessage])
+    LC->>OR: LLM call via OpenRouter base_url
+    OR-->>LC: response
+    LC-->>S: AIMessage
+    S-->>Ctrl: reply string
+    Ctrl-->>C: { "message": "..." }
+            </div>
+          </div>
+          <div class="two-col">
+            <div>
+              <div class="json-label">Request</div>
+              <div class="json-block">
+{<br>
+&nbsp;&nbsp;<span class="json-key">"message"</span>: <span class="json-str">"How much is the health check?"</span><br>
+}
+              </div>
+            </div>
+            <div>
+              <div class="json-label">Response</div>
+              <div class="json-block">
+{<br>
+&nbsp;&nbsp;<span class="json-key">"message"</span>: <span class="json-str">"The Basic tier is ฿9,900..."</span><br>
+}
+              </div>
+            </div>
+          </div>
+          <div class="note"><strong>Same behavior as /chat</strong> from the frontend's perspective, but uses LangChain message objects internally. No session memory.</div>
+        </div>
+      </div>
+
+      <!-- POST /interview/chat-langchain-summary -->
+      <div class="endpoint-card">
+        <div class="endpoint-header">
+          <span class="method-badge method-post">POST</span>
+          <span class="endpoint-path">/interview/chat-langchain-summary</span>
+          <span class="endpoint-desc">Multi-turn · Session History · Recommended for Chat UI</span>
+        </div>
+        <div class="endpoint-body">
+          <div class="diagram-wrap" style="margin-bottom:16px;">
+            <div class="mermaid">
+sequenceDiagram
+    participant C as Client
+    participant R as Router
+    participant Ctrl as Controller
+    participant S as Service
+    participant MEM as Session Store (memory)
+    participant DS as DocumentStore
+    participant P as Pinecone
+    participant LC as LangChain
+    participant OR as OpenRouter
+
+    C->>R: POST { message, session_id: null }
+    R->>Ctrl: chat_langchain_summary(InterviewRequest)
+    Ctrl->>S: chat_langchain_with_summary_context_chat_session(msg, null)
+
+    Note over S,MEM: session_id is null → create new UUID session
+    S->>MEM: create new session []
+
+    S->>DS: search(message, top_k=3)
+    DS->>P: query(embedding, top_k=3)
+    P-->>DS: matching chunks
+    DS-->>S: raw context
+
+    S->>LC: summarize_context(raw_context)
+    LC->>OR: summarize prompt
+    OR-->>LC: bullet-point summary
+    LC-->>S: summarized context
+
+    S->>LC: ainvoke([SystemMsg, ContextMsg, ...history, HumanMessage])
+    LC->>OR: full chat prompt
+    OR-->>LC: answer
+    LC-->>S: AIMessage
+
+    S->>MEM: append HumanMessage + AIMessage to session
+    S-->>Ctrl: { session_id, message, sources_used, history_count }
+    Ctrl-->>C: { session_id, message, sources_used, history_count }
+
+    Note over C: Save session_id for next turn
+
+    C->>R: POST { message: "follow-up", session_id: "abc-123" }
+    S->>MEM: load existing session history
+    Note over S: Same flow, but history is included in prompt
+            </div>
+          </div>
+          <div class="two-col">
+            <div>
+              <div class="json-label">Request (first message)</div>
+              <div class="json-block">
+{<br>
+&nbsp;&nbsp;<span class="json-key">"message"</span>: <span class="json-str">"Tell me about shockwave therapy"</span>,<br>
+&nbsp;&nbsp;<span class="json-key">"session_id"</span>: <span class="json-null">null</span><br>
+}
+              </div>
+            </div>
+            <div>
+              <div class="json-label">Response</div>
+              <div class="json-block">
+{<br>
+&nbsp;&nbsp;<span class="json-key">"session_id"</span>: <span class="json-str">"a1b2c3d4-..."</span>,<br>
+&nbsp;&nbsp;<span class="json-key">"message"</span>: <span class="json-str">"Shockwave therapy uses..."</span>,<br>
+&nbsp;&nbsp;<span class="json-key">"sources_used"</span>: <span class="json-num">3</span>,<br>
+&nbsp;&nbsp;<span class="json-key">"history_count"</span>: <span class="json-num">2</span><br>
+}
+              </div>
+            </div>
+          </div>
+          <div class="json-label" style="margin-top:12px;">Follow-up message (same session)</div>
+          <div class="json-block">
+{<br>
+&nbsp;&nbsp;<span class="json-key">"message"</span>: <span class="json-str">"How many sessions do I need?"</span>,<br>
+&nbsp;&nbsp;<span class="json-key">"session_id"</span>: <span class="json-str">"a1b2c3d4-..."</span><br>
+}
+          </div>
+          <div class="note"><strong>Use this endpoint for your chat UI.</strong> Store the <code>session_id</code> from the first response and pass it with every follow-up message to maintain conversation history.</div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ── 5. Session Management ── -->
+  <section>
+    <div class="section-title"><span class="num">5</span> Session Management</div>
+    <div class="card">
+      <div class="diagram-wrap">
+        <div class="mermaid">
+flowchart TD
+    REQ["Incoming request\n{ message, session_id }"]
+    CHECK{session_id\nprovided?}
+    NEW["Create new UUID\nself.sessions[uuid] = []"]
+    LOAD["Load existing session\nself.sessions[session_id]"]
+    PROCESS["Run RAG + LLM"]
+    APPEND["Append HumanMessage + AIMessage\nto session history"]
+    RESP["Return response\n{ session_id, message, sources_used, history_count }"]
+    WARN["⚠️ Session data is in-memory.\nResets when server restarts."]
+
+    REQ --> CHECK
+    CHECK -->|"null / not found"| NEW
+    CHECK -->|"exists"| LOAD
+    NEW --> PROCESS
+    LOAD --> PROCESS
+    PROCESS --> APPEND --> RESP
+    RESP -.-> WARN
+
+    style WARN fill:#2a1e1e,stroke:#ff7c7c,color:#ffb0b0
+        </div>
+      </div>
+      <div class="note" style="margin-top:0;">
+        <strong>Current limitation:</strong> Sessions are stored in process memory and reset on server restart. For production, replace <code>self.sessions = {}</code> with a Redis store or database-backed session table.
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 6. Data Flow Summary ── -->
+  <section>
+    <div class="section-title"><span class="num">6</span> Full Data Flow Summary</div>
+    <div class="diagram-wrap">
+      <div class="mermaid">
+flowchart LR
+    subgraph Ingest["🔁 One-time Ingestion"]
+      direction TB
+      KB["Knowledge Base\n(.txt file)"] --> DC["DocumentStore\nchunk → embed → upsert"]
+      DC --> PIN[(Pinecone\nVectors)]
+    end
+
+    subgraph Runtime["⚡ Per Request (Runtime)"]
+      direction TB
+      Q["User Message"] --> EMB["Embed query\nOpenAI"]
+      EMB --> SRC["Semantic Search\nPinecone top_k=3"]
+      SRC --> CTX["Retrieved Context\n(raw chunks)"]
+      CTX --> SUM["Summarize Context\nLangChain → OpenRouter"]
+      SUM --> PROMPT["Build Prompt\nSystem + Context + History + Message"]
+      PROMPT --> LLM["LLM Generation\nOpenRouter"]
+      LLM --> ANS["Answer"]
+    end
+
+    PIN -.->|"queried at runtime"| SRC
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 7. Frontend Integration Tips ── -->
+  <section>
+    <div class="section-title"><span class="num">7</span> Frontend Integration Tips</div>
+    <div class="layer-grid">
+      <div class="layer-card" style="border-color:rgba(108,140,255,0.3);">
+        <div class="layer-name" style="color:#8aabff;">Endpoint to use</div>
+        <div class="layer-file" style="color:var(--text);">Always use<br><code>/interview/chat-langchain-summary</code><br>for a full chat UI</div>
+      </div>
+      <div class="layer-card" style="border-color:rgba(80,217,176,0.3);">
+        <div class="layer-name" style="color:#50d9b0;">Session ID</div>
+        <div class="layer-file" style="color:var(--text);">Save <code>session_id</code> from first response in <code>useState</code> or <code>localStorage</code>. Send it with every follow-up.</div>
+      </div>
+      <div class="layer-card" style="border-color:rgba(255,195,108,0.3);">
+        <div class="layer-name" style="color:#ffc36c;">CORS</div>
+        <div class="layer-file" style="color:var(--text);">Add <code>CORSMiddleware</code> to <code>server.py</code> before making requests from a browser app.</div>
+      </div>
+      <div class="layer-card" style="border-color:rgba(255,124,124,0.3);">
+        <div class="layer-name" style="color:#ff9e9e;">Base URL</div>
+        <div class="layer-file" style="color:var(--text);">Local dev:<br><code>http://localhost:8000</code><br>Store in env variable for prod.</div>
+      </div>
+      <div class="layer-card" style="border-color:rgba(200,124,255,0.3);">
+        <div class="layer-name" style="color:#c87cff;">Content-Type</div>
+        <div class="layer-file" style="color:var(--text);">All POST requests need<br><code>Content-Type: application/json</code></div>
+      </div>
+      <div class="layer-card" style="border-color:rgba(80,217,176,0.3);">
+        <div class="layer-name" style="color:#50d9b0;">Swagger Docs</div>
+        <div class="layer-file" style="color:var(--text);">Interactive API explorer at<br><code>http://localhost:8000/docs</code></div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'dark',
+    themeVariables: {
+      background: '#1a1d27',
+      primaryColor: '#1e2e2a',
+      primaryTextColor: '#e2e6f3',
+      primaryBorderColor: '#50d9b0',
+      lineColor: '#7b82a0',
+      secondaryColor: '#1e2a4a',
+      tertiaryColor: '#2a2620',
+      edgeLabelBackground: '#1a1d27',
+      actorBkg: '#1e2a4a',
+      actorBorder: '#6c8cff',
+      actorTextColor: '#e2e6f3',
+      actorLineColor: '#7b82a0',
+      signalColor: '#7b82a0',
+      signalTextColor: '#e2e6f3',
+      activationBkgColor: '#1e2e2a',
+      activationBorderColor: '#50d9b0',
+      sequenceNumberColor: '#e2e6f3',
+      sectionBkgColor: '#2a2620',
+      altSectionBkgColor: '#1a1d27',
+      gridColor: '#2e3347',
+      fillType0: '#1e2a4a',
+      fillType1: '#1e2e2a',
+      fillType2: '#2a2620',
+    },
+    flowchart: { curve: 'basis' },
+    sequence: { actorMargin: 60, width: 160, height: 40, boxMargin: 10, useMaxWidth: true },
+  });
+</script>
+</body>
+</html>
